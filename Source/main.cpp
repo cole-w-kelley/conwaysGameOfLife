@@ -10,9 +10,14 @@ Run:
 #include <ctime>
 #include <cstdlib>
 #include <vector>
+#include <unordered_map>
+#include "hash_tuple.h"
 #include "Cell.h"
 
 using namespace std;
+using Pos       = std::tuple<int, int>;
+using InnerMap  = std::unordered_map<Pos, Cell*, hash_tuple::hash<Pos>>;
+using CellStateMap = std::unordered_map<CellState, InnerMap, hash_tuple::hash<CellState>>;
 
 string cellStateToString(CellState state) 
 {
@@ -44,7 +49,7 @@ void FillGridWithRandomAndGhostValues(std::vector<std::vector<Cell>>& grid, int 
     }
 }
 // We cant do this in the fill function because neighboring cells might not have alive status set yet and so the evaluation would be off
-void SetNeighborCountsAndEvaluate(std::vector<std::vector<Cell>>& grid)
+void SetNeighborCountsAndEvaluate(std::vector<std::vector<Cell>>& grid, CellStateMap& cellStateMap)
 {
     int rows = grid.size();
     int cols = grid[0].size();
@@ -52,6 +57,7 @@ void SetNeighborCountsAndEvaluate(std::vector<std::vector<Cell>>& grid)
     for (int i = 1; i < rows - 1; i++) {
         for (int j = 1; j < cols - 1; j++) {
             grid[i][j].SetNeighborCountAndState(grid);
+            cellStateMap[grid[i][j].GetState()][{i, j}] = &grid[i][j];
         }
     }
 }
@@ -76,9 +82,12 @@ int main(int argc, char** argv)
     startingPercent = atoi(argv[4]);
 
     std::vector<std::vector<Cell>> grid(rows, std::vector<Cell>(cols));
-    
+    CellStateMap cellStateMap;
+
+
     FillGridWithRandomAndGhostValues(grid, startingPercent);
-    SetNeighborCountsAndEvaluate(grid);
+    SetNeighborCountsAndEvaluate(grid, cellStateMap);
+  
 
     // Print grid values for debugging
     for (int i = 0; i < rows; i++) {
@@ -93,6 +102,21 @@ int main(int argc, char** argv)
       cout << cellStateToString(grid[i][j].GetState()) << " ";
       }
       cout << endl;
+    }
+
+    for (const auto& outer : cellStateMap) {
+        CellState state = outer.first;
+        const auto& inner_map = outer.second;
+
+        std::cout << cellStateToString(state) << ": " 
+                  << inner_map.size() << " cells\n";
+
+        for (const auto& inner : inner_map) {
+            int row = std::get<0>(inner.first);
+            int col = std::get<1>(inner.first);
+            std::cout << "  -> (" << row << ", " << col << ")\n";
+        }
+        std::cout << "\n";
     }
 
     return 0;
