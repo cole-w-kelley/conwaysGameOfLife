@@ -21,7 +21,7 @@ CellState GetStateForCell(int neighborCount, bool isAlive)
 }
 
 Cell::Cell(CellState initialState, bool alive, unsigned char initialNeighborCount, bool isGhostCell, std::tuple<int, int> coordinates)
-    : _state(initialState), _neighborCount(initialNeighborCount), _alive(alive), _ghostCell(isGhostCell), _coordinates(coordinates)
+    : _state(initialState), _neighborCount(initialNeighborCount), _alive(alive), _ghostCell(isGhostCell), _xCoord(std::get<0>(coordinates)), _yCoord(std::get<1>(coordinates))
 {
 }
 
@@ -56,13 +56,11 @@ void Cell::SetNeighborCount(unsigned char newCount)
 int Cell::CalculateSumOfSurroundingCells(const std::vector<std::vector<Cell>>& grid) const
 {
     int sum = 0;
-    int x = std::get<0>(_coordinates);
-    int y = std::get<1>(_coordinates);
 
     for (const auto& offset : neighborOffsets)
     {
-        int dx = x + std::get<0>(offset);
-        int dy = y + std::get<1>(offset);
+        int dx = _xCoord + std::get<0>(offset);
+        int dy = _yCoord + std::get<1>(offset);
         if (grid[dx][dy].IsAlive())
             ++sum;
     }
@@ -126,8 +124,8 @@ void Cell::NotifyNeighborsOfDeath(std::vector<std::vector<Cell>>& grid)
 {
     for (std::tuple<int, int> coord : neighborOffsets)
     {
-        int dx = std::get<0>(coord) + std::get<0>(_coordinates);
-        int dy = std::get<1>(coord) + std::get<1>(_coordinates);
+        int dx = std::get<0>(coord) + _xCoord;
+        int dy = std::get<1>(coord) + _yCoord;
         Cell& neighbor = grid[dx][dy];
         if (!neighbor.IsGhostCell())
             neighbor.DecrimentNeighborCountAndEvaluateState();
@@ -138,8 +136,8 @@ void Cell::NotifyNeighborsOfRevival(std::vector<std::vector<Cell>>& grid)
 {
     for (std::tuple<int, int> coord : neighborOffsets)
     {
-        int dx = std::get<0>(coord) + std::get<0>(_coordinates);
-        int dy = std::get<1>(coord) + std::get<1>(_coordinates);
+        int dx = std::get<0>(coord) + _xCoord;
+        int dy = std::get<1>(coord) + _yCoord;
         Cell& neighbor = grid[dx][dy];
         if (!neighbor.IsGhostCell())
             neighbor.IncrementNeighborCountAndEvaluateState();

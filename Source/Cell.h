@@ -30,7 +30,8 @@ class Cell
         unsigned char _neighborCount; // Treat this as a number?
         bool _alive;
         bool _ghostCell;
-        std::tuple<int, int> _coordinates;
+        int _xCoord;
+        int _yCoord;
 
     public:
         explicit Cell(CellState initialState = CellState::StayingDead, bool alive = false,
@@ -40,7 +41,7 @@ class Cell
         CellState GetState() const;
         unsigned char GetNeighborCount() const;
 
-        void SetCoordinates(int x, int y) { _coordinates = std::make_tuple(x, y); }
+        void SetCoordinates(int x, int y) { _xCoord = x; _yCoord = y; }
         void SetState(CellState newState);
         void SetNeighborCount(unsigned char newCount);
 
@@ -53,16 +54,14 @@ class Cell
         bool EvaluateState();
         int CalculateSumOfSurroundingCells(const std::vector<std::vector<Cell>>& grid) const;
         void SetNeighborCountAndState(const std::vector<std::vector<Cell>>& grid);
-        int xCoordinate() const { return std::get<0>(_coordinates); }
-        int yCoordinate() const { return std::get<1>(_coordinates); }
-        std::tuple<int, int> GetCoordinates() const { return _coordinates; }
-        
+        int xCoordinate() const { return _xCoord; }
+        int yCoordinate() const { return _yCoord; }
+        std::tuple<int, int> GetCoordinates() const { return std::make_tuple(_xCoord, _yCoord); }
+
         void KillCell(std::vector<std::vector<Cell>>& grid);
         void ReviveCell(std::vector<std::vector<Cell>>& grid);
         void NotifyNeighborsOfDeath(std::vector<std::vector<Cell>>& grid);
         void NotifyNeighborsOfRevival(std::vector<std::vector<Cell>>& grid);
-
-        
 
 
 };
