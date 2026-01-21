@@ -137,14 +137,6 @@ int main(int argc, char **argv)
     matmul2(a,b,&c,N);
     endtime = gettime();
 
-#ifdef DEBUG_PRINT
-    printarray(a, N, N);
-    printf("\n");
-    printarray(b, N, N);
-    printf("\n");
-    printarray(c, N, N);
-#endif
-
     printf("Time taken for size %d = %lf seconds\n", N, endtime-starttime);
 
     freearray(a);
