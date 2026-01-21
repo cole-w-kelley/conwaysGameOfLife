@@ -1,5 +1,25 @@
 #include "Cell.h"
 
+
+// helper
+CellState GetStateForCell(int neighborCount, bool isAlive)
+{
+    if (isAlive)
+    {
+        if (neighborCount == 2 || neighborCount == 3)
+            return CellState::StayingAlive;
+        else
+            return CellState::AliveButDying;
+    }
+    else
+    {
+        if (neighborCount == 3)
+            return CellState::DeadButAnimating;
+        else
+            return CellState::StayingDead;
+    }
+}
+
 Cell::Cell(CellState initialState, bool alive, unsigned char initialNeighborCount, bool isGhostCell, std::tuple<int, int> coordinates)
     : _state(initialState), _neighborCount(initialNeighborCount), _alive(alive), _ghostCell(isGhostCell), _coordinates(coordinates)
 {
@@ -14,6 +34,13 @@ void Cell::SetState(CellState newState)
 {
     _state = newState;
 }
+void Cell::SetAlive(bool alive, bool alsoEvalState)
+{
+    _alive = alive;
+    if (alsoEvalState)
+        _state = GetStateForCell(_neighborCount, _alive);
+}
+
 
 unsigned char Cell::GetNeighborCount() const
 {
@@ -42,23 +69,11 @@ int Cell::CalculateSumOfSurroundingCells(const std::vector<std::vector<Cell>>& g
     return sum;
 }
 
+
 void Cell::SetNeighborCountAndState(const std::vector<std::vector<Cell>>& grid)
 {
     SetNeighborCount(static_cast<unsigned char>(CalculateSumOfSurroundingCells(grid)));
-    if(_alive)
-    {
-        if (_neighborCount == 2 || _neighborCount == 3)
-            _state = CellState::StayingAlive;
-        else
-            _state = CellState::AliveButDying;
-    }
-    else
-    {
-        if (_neighborCount == 3)
-            _state = CellState::DeadButAnimating;
-        else
-            _state = CellState::StayingDead;
-    }
+    _state = GetStateForCell(_neighborCount, _alive);
 }
 
 // Returns true if state changed.
@@ -79,39 +94,14 @@ bool Cell::IncrementNeighborCountAndEvaluateState()
 
 bool Cell::EvaluateState()
 {
-    switch (_state)
+    CellState oldState = _state;
+    CellState newState = GetStateForCell(_neighborCount, _alive);
+    if (newState != oldState)
     {
-        case CellState::StayingAlive:
-            if (_neighborCount < 2 || _neighborCount > 3)
-            {
-                _state = CellState::AliveButDying;
-                return true;
-            }
-            return false;
-        case CellState::StayingDead:
-            if (_neighborCount == 3)
-            {
-                _state = CellState::DeadButAnimating;
-                return true;
-            }
-            return false;
-        case CellState::AliveButDying:
-            if (_neighborCount == 2 || _neighborCount == 3)
-            {
-                _state = CellState::StayingAlive;
-                return true;
-            }
-            return false;
-        case CellState::DeadButAnimating:
-            if (_neighborCount != 3)
-            {
-                _state = CellState::StayingDead;
-                return true;
-            }
-            return false;
-        default:
-            return false;
+        _state = newState;
+        return true;
     }
+    return false;
 }
 
 void Cell::KillCell(std::vector<std::vector<Cell>>& grid)

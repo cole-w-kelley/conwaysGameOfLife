@@ -1,8 +1,10 @@
 /*
 Compile: 
 g++ -Wall -Wextra -Wpedantic -O3 -std=c++17 Source/main.cpp Source/Cell.cpp -o mainCpp
+g++ -DDEBUG -Wall -Wextra -Wpedantic -O3 -std=c++17 Source/main.cpp Source/Cell.cpp -o mainCppDebug
 Run:
 ./mainCpp 1000 1000 1000 33 // rows, cols, generations, starting percent alive
+./mainCppDebug 1000 1000 1000 33
 */
 
 
@@ -22,10 +24,10 @@ using CellStateMap = std::unordered_map<CellState, InnerMap, hash_tuple::hash<Ce
 string cellStateToString(CellState state) 
 {
       switch(state) {
-        case CellState::StayingDead: return "StayingDead";
-        case CellState::StayingAlive: return "StayingAlive";
-        case CellState::AliveButDying: return "AliveButDying";
-        case CellState::DeadButAnimating: return "DeadButAnimating";
+        case CellState::StayingDead: return "3";
+        case CellState::StayingAlive: return "2";
+        case CellState::AliveButDying: return "0";
+        case CellState::DeadButAnimating: return "1";
         default: return "Unknown";
       }
 }
@@ -42,7 +44,7 @@ void FillGridWithRandomAndGhostValues(std::vector<std::vector<Cell>>& grid, int 
 
     for (int i = 1; i < rows - 1; i++) {
         for (int j = 1; j < cols - 1; j++) {
-            grid[i][j].SetAlive(rand() % 100 < percent);
+            grid[i][j].SetAlive(rand() % 100 < percent, false);
             grid[i][j].SetCoordinates(i, j);
             grid[i][j].SetGhostCell(false);
         }
@@ -60,6 +62,53 @@ void SetNeighborCountsAndEvaluate(std::vector<std::vector<Cell>>& grid, CellStat
             cellStateMap[grid[i][j].GetState()][{i, j}] = &grid[i][j];
         }
     }
+}
+
+void UpdateCollection(CellStateMap& cellStateMap, std::vector<Pos>& posToUpdate, std::vector<std::vector<Cell>>& grid, bool aliveStatus)
+{
+  
+  
+  for (const auto& pos : posToUpdate) {
+    int x = std::get<0>(pos);
+    int y = std::get<1>(pos);
+    Cell& cell = grid[x][y];
+    CellState oldState = cell.GetState();
+    
+    // Change the cell's alive status
+    cell.SetAlive(aliveStatus, true);  // Changed to true - let it evaluate
+    
+    CellState newCellState = cell.GetState();
+    cellStateMap[oldState].erase(pos);
+    cellStateMap[newCellState][pos] = &cell;
+
+    // Notify neighbors of the change
+    for (int i = 0; i < 8; ++i) {
+      int dx = std::get<0>(neighborOffsets[i]);
+      int dy = std::get<1>(neighborOffsets[i]);
+      int nx = x + dx;
+      int ny = y + dy;
+
+      Cell& neighbor = grid[nx][ny];
+      if (neighbor.IsGhostCell()) continue;
+
+      CellState neighborOldState = neighbor.GetState();
+      bool neighborStateChanged;
+      
+      if (aliveStatus) {
+          // Cell is becoming alive, increment neighbor's count
+          neighborStateChanged = neighbor.IncrementNeighborCountAndEvaluateState();
+      } else {
+          // Cell is dying, decrement neighbor's count
+          neighborStateChanged = neighbor.DecrimentNeighborCountAndEvaluateState();
+      }
+
+      if (neighborStateChanged) {
+          CellState neighborNewState = neighbor.GetState();
+          cellStateMap[neighborOldState].erase({nx, ny});
+          cellStateMap[neighborNewState][{nx, ny}] = &neighbor;
+      }
+    }
+  }
 }
 
 
@@ -87,7 +136,46 @@ int main(int argc, char** argv)
 
     FillGridWithRandomAndGhostValues(grid, startingPercent);
     SetNeighborCountsAndEvaluate(grid, cellStateMap);
-  
+    
+    int iterations = 1;
+
+    while (iterations <= numGenerations)
+    {
+      #ifdef DEBUG
+      for (int i = 0; i < rows; i++) {
+        for (int j = 0; j < cols; j++) {
+          cout << (grid[i][j].IsAlive() ? "X" : ".");
+        }
+        cout << endl;
+      }
+      cout << endl;
+      #endif
+
+
+      InnerMap& aliveButDying = cellStateMap[CellState::AliveButDying];
+      InnerMap& deadButAnimating = cellStateMap[CellState::DeadButAnimating];
+      if (aliveButDying.empty() && deadButAnimating.empty())
+          break;
+
+      std::vector<Pos> toKill;
+      for (const auto& pair : aliveButDying) {
+          toKill.push_back(pair.first);
+      }
+      std::vector<Pos> toRevive;
+      for (const auto& pair : deadButAnimating) {
+          toRevive.push_back(pair.first);
+      }
+
+      if (!deadButAnimating.empty())
+          UpdateCollection(cellStateMap, toRevive, grid, true); // Animate cells
+
+      if (!aliveButDying.empty())
+          UpdateCollection(cellStateMap, toKill, grid, false); // Kill cells
+      
+      iterations++;
+    }
+
+
 
     // Print grid values for debugging
     for (int i = 0; i < rows; i++) {

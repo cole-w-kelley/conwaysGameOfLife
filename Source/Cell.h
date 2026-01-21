@@ -44,7 +44,7 @@ class Cell
         void SetState(CellState newState);
         void SetNeighborCount(unsigned char newCount);
 
-        void SetAlive(bool alive) { _alive = alive; }
+        void SetAlive(bool alive, bool alsoEvalState);
         void SetGhostCell(bool isGhost) { _ghostCell = isGhost; }
         bool IsGhostCell() const { return _ghostCell; }
         bool IsAlive() const { return _alive; }
@@ -53,6 +53,9 @@ class Cell
         bool EvaluateState();
         int CalculateSumOfSurroundingCells(const std::vector<std::vector<Cell>>& grid) const;
         void SetNeighborCountAndState(const std::vector<std::vector<Cell>>& grid);
+        int xCoordinate() const { return std::get<0>(_coordinates); }
+        int yCoordinate() const { return std::get<1>(_coordinates); }
+        std::tuple<int, int> GetCoordinates() const { return _coordinates; }
         
         void KillCell(std::vector<std::vector<Cell>>& grid);
         void ReviveCell(std::vector<std::vector<Cell>>& grid);
