@@ -50,7 +50,7 @@ unsigned char Cell::GetNeighborCount() const
 void Cell::SetNeighborCount(unsigned char newCount)
 {
     _neighborCount = newCount;
-    EvaluateState();
+    //EvaluateState();
 }
 
 int Cell::CalculateSumOfSurroundingCells(const std::vector<std::vector<Cell>>& grid) const

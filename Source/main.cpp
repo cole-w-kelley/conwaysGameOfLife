@@ -80,139 +80,92 @@ struct Coord {
     int x, y;
 };
 
-void UpdateCollectionNew(std::unordered_set<Cell*>& stayingAlive, std::unordered_set<Cell*>& stayingDead, std::queue<Cell*>& deadButReviving, std::queue<Cell*>& aliveButDying, std::vector<std::vector<Cell>>& grid)
-{
-    std::unordered_set<Cell*> cellSetToMakeAlive;
-    std::unordered_set<Cell*> cellSetToMakeDead;
+void UpdateCollectionNew(std::vector<std::vector<Cell>>& grid, std::unordered_set<Cell*>& stayingAlive, std::unordered_set<Cell*>& stayingDead, std::queue<Cell*>& deadButReviving, std::queue<Cell*>& aliveButDying) {
+    std::vector<Cell*> died;
+    std::vector<Cell*> revived;
 
-    while (!aliveButDying.empty())
-    {
+    // Phase 1: Apply all changes to alive status, update state to staying, and move to staying sets
+    while (!aliveButDying.empty()) {
         Cell* cell = aliveButDying.front();
         aliveButDying.pop();
         cell->SetAlive(false, true);
-        //CellState newState = cell->GetState();
-        stayingDead.insert(cell); // It alwasy goes to staying dead after dying
-        
-        // Update Neighbors
-        for (int i = 0; i < 8; ++i) {
-            int dx = std::get<0>(neighborOffsets[i]);
-            int dy = std::get<1>(neighborOffsets[i]);
-            int nx = cell->xCoordinate() + dx;
-            int ny = cell->yCoordinate() + dy;
-
-            Cell& neighbor = grid[nx][ny];
-            if (neighbor.IsGhostCell()) continue;
-
-            CellState neighborOldState = neighbor.GetState();
-            bool neighborStateChanged = neighbor.DecrimentNeighborCountAndEvaluateState();
-            
-            if (!neighborStateChanged)
-                continue;
-            
-
-            switch (neighborOldState)
-            {
-                case CellState::StayingAlive:
-                    stayingAlive.erase(&neighbor);
-                    break;
-                case CellState::StayingDead:
-                    stayingDead.erase(&neighbor);
-                    break;
-                case CellState::AliveButDying:
-                    cellSetToMakeDead.erase(&neighbor);
-                    break;
-                case CellState::DeadButAnimating:
-                    cellSetToMakeAlive.erase(&neighbor); // Might have been scheduled to be revived
-                    break;
-            }
-            switch (neighbor.GetState())
-            {
-                case CellState::StayingAlive:
-                    stayingAlive.insert(&neighbor);
-                    break;
-                case CellState::StayingDead:
-                    stayingDead.insert(&neighbor);
-                    break;
-                case CellState::AliveButDying:
-                    cellSetToMakeDead.insert(&neighbor);
-                    break;
-                case CellState::DeadButAnimating:
-                    cellSetToMakeAlive.insert(&neighbor);
-                    break;
-            }
-        }
+        cell->SetState(CellState::StayingDead);  // Assuming you add a SetState method (see note below)
+        stayingDead.insert(cell);
+        died.push_back(cell);
     }
 
-    while (!deadButReviving.empty())
-    {
+    while (!deadButReviving.empty()) {
         Cell* cell = deadButReviving.front();
         deadButReviving.pop();
         cell->SetAlive(true, true);
-        //CellState newState = cell->GetState();
-        stayingAlive.insert(cell); // It alwasy goes to staying dead after dying
-        
-        // Update Neighbors
+        cell->SetState(CellState::StayingAlive);  // Assuming SetState (see note)
+        stayingAlive.insert(cell);
+        revived.push_back(cell);
+    }
+
+    // Phase 2: Update neighbor counts and collect affected cells
+    std::unordered_set<Cell*> affected;
+    for (Cell* cell : died) {
         for (int i = 0; i < 8; ++i) {
             int dx = std::get<0>(neighborOffsets[i]);
             int dy = std::get<1>(neighborOffsets[i]);
             int nx = cell->xCoordinate() + dx;
             int ny = cell->yCoordinate() + dy;
-
             Cell& neighbor = grid[nx][ny];
             if (neighbor.IsGhostCell()) continue;
-
-            CellState neighborOldState = neighbor.GetState();
-            bool neighborStateChanged = neighbor.IncrementNeighborCountAndEvaluateState();
-            
-            if (!neighborStateChanged)
-                continue;
-            
-            switch (neighborOldState)
-            {
-                case CellState::StayingAlive:
-                    stayingAlive.erase(&neighbor);
-                    break;
-                case CellState::StayingDead:
-                    stayingDead.erase(&neighbor);
-                    break;
-                case CellState::AliveButDying:
-                    cellSetToMakeDead.erase(&neighbor);
-                    break;
-                case CellState::DeadButAnimating:
-                    cellSetToMakeAlive.erase(&neighbor); // Might have been scheduled to be revived
-                    break;
-            }
-            switch (neighbor.GetState())
-            {
-                case CellState::StayingAlive:
-                    stayingAlive.insert(&neighbor);
-                    break;
-                case CellState::StayingDead:
-                    stayingDead.insert(&neighbor);
-                    break;
-                case CellState::AliveButDying:
-                    cellSetToMakeDead.insert(&neighbor);
-                    break;
-                case CellState::DeadButAnimating:
-                    cellSetToMakeAlive.insert(&neighbor);
-                    break;
-            }
+            neighbor.SetNeighborCount(neighbor.GetNeighborCount() - 1);  // Assuming a setter/getter for neighbor_count (see note)
+            affected.insert(&neighbor);
         }
     }
 
-    // Clear the old queues completely - don't add to the queues we just processed
-    // The queues should be empty at this point, but clear them just to be safe
-    while (!aliveButDying.empty()) aliveButDying.pop();
-    while (!deadButReviving.empty()) deadButReviving.pop();
-
-    // Refill with ONLY the next generation's scheduled changes
-    for (Cell* cell : cellSetToMakeDead)
-    {
-        aliveButDying.push(cell);
+    for (Cell* cell : revived) {
+        for (int i = 0; i < 8; ++i) {
+            int dx = std::get<0>(neighborOffsets[i]);
+            int dy = std::get<1>(neighborOffsets[i]);
+            int nx = cell->xCoordinate() + dx;
+            int ny = cell->yCoordinate() + dy;
+            Cell& neighbor = grid[nx][ny];
+            if (neighbor.IsGhostCell()) continue;
+            neighbor.SetNeighborCount(neighbor.GetNeighborCount() + 1);
+            affected.insert(&neighbor);
+        }
     }
-    for (Cell* cell : cellSetToMakeAlive)
-    {
-        deadButReviving.push(cell);
+
+    // Phase 3: Re-evaluate affected cells and update collections if state changes
+    for (Cell* cell : affected) {
+        CellState old_state = cell->GetState();
+        cell->EvaluateState();  // Updates state based on current alive and neighbor_count
+        CellState new_state = cell->GetState();
+        if (new_state == old_state) continue;
+
+        // Erase from old location
+        switch (old_state) {
+            case CellState::StayingAlive:
+                stayingAlive.erase(cell);
+                break;
+            case CellState::StayingDead:
+                stayingDead.erase(cell);
+                break;
+            // No need for changing cases here, as queues are empty post-apply
+            default:
+                break;
+        }
+
+        // Insert to new location
+        switch (new_state) {
+            case CellState::StayingAlive:
+                stayingAlive.insert(cell);
+                break;
+            case CellState::StayingDead:
+                stayingDead.insert(cell);
+                break;
+            case CellState::AliveButDying:
+                aliveButDying.push(cell);
+                break;
+            case CellState::DeadButAnimating:
+                deadButReviving.push(cell);
+                break;
+        }
     }
 }
 
@@ -264,7 +217,7 @@ int main(int argc, char** argv)
       if (aliveButDying.empty() && deadButReviving.empty())
           break;
 
-      UpdateCollectionNew(stayingAlive, stayingDead, deadButReviving,  aliveButDying, grid);
+      UpdateCollectionNew(grid, stayingAlive, stayingDead, deadButReviving,  aliveButDying);
       
       iterations++;
     }
