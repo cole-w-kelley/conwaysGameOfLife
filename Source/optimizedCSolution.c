@@ -1,3 +1,16 @@
+/*
+Name: Cole Kelley
+Email: Cwkelley1@crimson.ua.edu
+Course Section: CS 481 
+Homework #: 1
+Instructions to compile the program: gcc -Wall -O3 -o lifeOptimized optimizedCSolution.c 
+Instructions to run the program: ./lifeOptimized 1000 1000 1000 33 
+(arguments: rows, cols, generations, starting percentage (percentage of cells set to true at first iteration))
+(To Debug, run with the flag -DDEBUG)
+
+This is the optimized solution.
+*/
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/time.h>
@@ -29,8 +42,8 @@ bool **Alloc2DBoolArray(int rows, int cols) {
   return array;
 }
 
-// Fills the inner grid with random values based on percent.
-// Borders (ghost cells) remain false.
+// Fills the inner grid with random values based on user defined distribution
+// ghost cells remain false.
 void Fill2DArrayWithRandomValues(bool **array2D, int rows, int cols, int percent) {
   if (percent < 0 || percent > 100) {
     printf("Error! Percent should be between 0 and 100.\nValue: %d\n", percent);
@@ -67,7 +80,7 @@ bool EvaluateState(bool **evalGrid, bool **resultGrid, int rows, int cols) {
 
   for (int i = 1; i < rows - 1; i++) {
     for (int j = 1; j < cols - 1; j++) {
-      // Unrolled sum of neighbors (no branches needed since bool is 0/1)
+      // Unrolled sum of neighbors (no branches needed since bool is 0/1) -- This was the main optimization introduced by the LLM. The previous iteration involved more complex funciotn calls.s
       int sum = evalGrid[i - 1][j - 1] + evalGrid[i - 1][j] + evalGrid[i - 1][j + 1] +
                 evalGrid[i]    [j - 1] +                       evalGrid[i]    [j + 1] +
                 evalGrid[i + 1][j - 1] + evalGrid[i + 1][j] + evalGrid[i + 1][j + 1];
@@ -90,16 +103,16 @@ int main(int argc, char **argv) {
 
   srand((unsigned)time(NULL));
 
-  int rows = atoi(argv[1]) + 2;
+  int rows = atoi(argv[1]) + 2; // Padding for ghost cells
   int cols = atoi(argv[2]) + 2;
   int numGenerations = atoi(argv[3]);
   int startingPercent = atoi(argv[4]);
 
-  // Grids with ghost cells (borders remain false)
+  // Allocate memory for arrays. (Keeps ghost cells in mind.)
   bool **grid1 = Alloc2DBoolArray(rows, cols);
   bool **grid2 = Alloc2DBoolArray(rows, cols);
 
-  Fill2DArrayWithRandomValues(grid1, rows, cols, startingPercent);
+  Fill2DArrayWithRandomValues(grid1, rows, cols, startingPercent); // Initialize starting state given percent that should be alive
 
   int iteration = 1;
   bool stateChanged;
@@ -108,6 +121,10 @@ int main(int argc, char **argv) {
   #endif
 
   double starttime = gettime();
+
+  // Main loop alternates between grids to save on memory allocation.
+  // Starts by evaluating 1 storing result in two
+  // Then evaluates 2, stores result in 1, etc.
   do {
     if (iteration % 2 != 0) {
       // Evaluate grid1 -> grid2
@@ -124,8 +141,8 @@ int main(int argc, char **argv) {
       #endif
     }
 
-
     if (!stateChanged) break;
+    
     iteration++;
   } while (iteration <= numGenerations);
 

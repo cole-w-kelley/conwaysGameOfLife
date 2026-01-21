@@ -1,3 +1,16 @@
+/*
+Name: Cole Kelley
+Email: Cwkelley1@crimson.ua.edu
+Course Section: CS 481 
+Homework #: 1
+Instructions to compile the program: gcc -Wall -O3 -o life main.c 
+Instructions to run the program: ./life 1000 1000 1000 33 
+(arguments: rows, cols, generations, starting percentage (percentage of cells set to true at first iteration))
+(To Debug, run with the flag -DDEBUG)
+
+This is the unoptimized solution.
+*/
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/time.h>
